@@ -1,0 +1,36 @@
+
+name: Build FocusCam Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Android project
+        run: |
+          flutter create --project-name focus_cam --platforms=android /tmp/focus_cam
+          cp -r lib /tmp/focus_cam/
+          cp pubspec.yaml /tmp/focus_cam/
+          cp -r assets /tmp/focus_cam/
+          python3 -c "from pathlib import Path; p=Path('/tmp/focus_cam/android/app/src/main/AndroidManifest.xml'); s=p.read_text(); i=s.find('>',s.find('<manifest')); s=s[:i+1]+'\n<uses-permission android:name=\"android.permission.CAMERA\" />\n<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n'+s[i+1:]; p.write_text(s)"
+          cd /tmp/focus_cam
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusCam-Android-APK
+          path: /tmp/focus_cam/build/app/outputs/flutter-apk/app-release.apk
